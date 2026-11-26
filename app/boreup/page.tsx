@@ -2,12 +2,9 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-
-// === IMPORT MESIN BAHASA ===
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function BoreUpCalculator() {
-  // === PELINDUNG BAHASA ANTI-ERROR ===
   const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
 
   const [pistonBore, setPistonBore] = useState('');
@@ -15,8 +12,14 @@ export default function BoreUpCalculator() {
   const [cylinderCount, setCylinderCount] = useState('1');
   const [resultCC, setResultCC] = useState<number | null>(null);
 
+  const cylinderOptions = ['1', '2', '3', '4'];
+  const cylIndex = Math.max(0, cylinderOptions.indexOf(cylinderCount));
+
   // Mencegah input selain angka dan desimal
-  const handleNumberInput = (e: React.ChangeEvent<HTMLInputElement>, setter: React.Dispatch<React.SetStateAction<string>>) => {
+  const handleNumberInput = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: React.Dispatch<React.SetStateAction<string>>
+  ) => {
     let val = e.target.value.replace(/[^0-9.]/g, '');
     const parts = val.split('.');
     if (parts.length > 2) val = parts[0] + '.' + parts.slice(1).join('');
@@ -26,135 +29,226 @@ export default function BoreUpCalculator() {
   useEffect(() => {
     const bore = parseFloat(pistonBore);
     const strk = parseFloat(stroke);
-    const cyl = parseInt(cylinderCount);
+    const cyl = parseInt(cylinderCount, 10);
 
     if (bore > 0 && strk > 0 && cyl > 0) {
-      // RUMUS MEKANIKA: Volume = (Pi / 4) * (D^2) * S * N
-      // Karena input dalam milimeter (mm), kita bagi 1000 agar menjadi CC (cm^3)
-      const pi = Math.PI;
-      const volume = (pi / 4) * Math.pow(bore, 2) * strk * cyl / 1000;
+      // RUMUS MEKANIKA: Volume = (Pi / 4) * (D^2) * S * N / 1000
+      const volume = ((Math.PI / 4) * Math.pow(bore, 2) * strk * cyl) / 1000;
       setResultCC(volume);
     } else {
       setResultCC(null);
     }
   }, [pistonBore, stroke, cylinderCount]);
 
+  const handleReset = () => {
+    setPistonBore('');
+    setStroke('');
+    setCylinderCount('1');
+    setResultCC(null);
+  };
+
+  const hasInput = pistonBore !== '' || stroke !== '' || cylinderCount !== '1';
+
   return (
-    <main className="min-h-screen bg-black text-white font-sans p-6 relative overflow-hidden">
-      
-      {/* Background Ornamen Garasi */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-red-600/5 rounded-full blur-[100px] -mr-40 -mt-20 pointer-events-none"></div>
-      
-      <header className="flex items-center mb-10 pt-2 relative z-10">
-        <Link href="/">
-          <button className="w-11 h-11 bg-[#1c1c1e] rounded-full flex items-center justify-center border border-gray-800 mr-4 hover:bg-gray-800 transition">
-            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
-          </button>
-        </Link>
-        <div>
-          <h1 className="text-xl font-black tracking-wider uppercase text-red-500">Engine Build</h1>
-          <p className="text-[11px] text-gray-500 font-medium">
-             {lang === 'en' ? 'Bore Up & CC Calculator' : 'Kalkulator Bore Up & CC'}
+    <div className="relative min-h-screen bg-[#050507] text-white select-none overflow-x-clip flex justify-center">
+      {/* Ambient Crimson Garage Glow */}
+      <div
+        className={`fixed top-[-140px] left-1/2 -translate-x-1/2 w-[440px] h-[320px] bg-gradient-to-b ${
+          resultCC
+            ? 'from-rose-500/28 via-red-600/14'
+            : 'from-rose-500/14 via-red-600/8'
+        } to-transparent blur-[100px] pointer-events-none z-0 ios-ambient-float transition-colors duration-700`}
+      />
+
+      <main className="w-full max-w-md min-h-screen relative z-10 pb-16 font-sans flex flex-col">
+        {/* === SECTION 1: STICKY LIQUID GLASS HEADER === */}
+        <header className="sticky top-0 z-40 px-5 pt-9 pb-4 bg-[#050507]/72 backdrop-blur-2xl border-b border-white/[0.06]">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <Link
+                href="/"
+                aria-label="Back"
+                className="ios-press w-10 h-10 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] flex items-center justify-center shrink-0"
+              >
+                <svg className="w-4 h-4 text-white/90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </Link>
+              <div className="min-w-0">
+                <h1 className="text-[19px] font-semibold tracking-tight text-white leading-tight truncate">
+                  Engine Build
+                </h1>
+                <p className="text-[11px] font-medium text-rose-300/75 mt-0.5 truncate">
+                  {lang === 'en' ? 'Bore Up & CC Calculator' : 'Kalkulator Bore Up & CC'}
+                </p>
+              </div>
+            </div>
+
+            {hasInput && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="ios-press ios-modal-pop px-3 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.12] text-[11.5px] font-medium text-white/75 hover:text-white transition-colors shrink-0"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="px-5 pt-5 space-y-5 flex-1">
+          {/* === SECTION 2: TELEMETRY RESULT GLASS CARD === */}
+          <section className="ios-reveal ios-delay-1">
+            <div
+              className={`relative rounded-[30px] p-7 border backdrop-blur-2xl shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_20px_50px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center min-h-[224px] overflow-hidden transition-all duration-500 ${
+                resultCC
+                  ? 'bg-gradient-to-br from-rose-950/60 via-[#1a1218]/92 to-[#101015] border-rose-400/30'
+                  : 'bg-gradient-to-br from-[#191a21]/90 via-[#13141a]/92 to-[#0e0f14] border-white/[0.11]'
+              }`}
+            >
+              {/* Top Specular Glass Reflection */}
+              <div className="pointer-events-none absolute top-0 inset-x-10 h-[1px] bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+              <div
+                className={`pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full blur-3xl transition-opacity duration-500 ${
+                  resultCC ? 'bg-rose-500/25 opacity-100' : 'bg-white/10 opacity-40'
+                }`}
+              />
+
+              <p className="text-[10.5px] text-white/45 font-semibold tracking-[0.22em] uppercase mb-2.5 relative z-10">
+                {lang === 'en' ? 'Total Displacement' : 'Total Kapasitas Mesin'}
+              </p>
+
+              <div className="flex items-baseline gap-2 relative z-10">
+                <span className="text-[64px] sm:text-[72px] font-bold tracking-tight tabular-nums bg-gradient-to-b from-white via-white/95 to-white/60 bg-clip-text text-transparent leading-none">
+                  {resultCC ? resultCC.toFixed(1) : '0.0'}
+                </span>
+                <span className="text-[20px] font-bold text-rose-400 tracking-tight">
+                  CC
+                </span>
+              </div>
+
+              {resultCC ? (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 relative z-10 ios-modal-pop">
+                  <span className="px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-[11px] text-rose-300 font-semibold tracking-wide">
+                    READY TO RACE 🏁
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-[11px] text-white/70 font-medium tabular-nums">
+                    {pistonBore} × {stroke} mm · {cylinderCount} Cyl
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-4 text-[12px] text-white/35 font-medium relative z-10">
+                  {lang === 'en'
+                    ? 'Enter bore & stroke to calculate'
+                    : 'Masukkan ukuran piston & stroke'}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* === SECTION 3: ENGINE SPECIFICATIONS GLASS FORM === */}
+          <section className="ios-reveal ios-delay-2 relative rounded-[28px] bg-[#15161b]/84 backdrop-blur-2xl border border-white/[0.11] shadow-[inset_0_1px_1px_rgba(255,255,255,0.14),0_18px_40px_rgba(0,0,0,0.45)] p-5 space-y-5 overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-10 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+
+            {/* Card Header */}
+            <div className="flex items-center gap-3.5 pb-4 border-b border-white/[0.07]">
+              <div className="w-10 h-10 rounded-[14px] bg-rose-500/15 border border-rose-400/25 flex items-center justify-center text-rose-400 shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-[14.5px] font-semibold text-white tracking-tight">
+                  {lang === 'en' ? 'Engine Specifications' : 'Spesifikasi Mesin'}
+                </h2>
+                <p className="text-[11px] text-white/45 mt-0.5">
+                  {lang === 'en'
+                    ? 'Input measurements in millimeters (mm)'
+                    : 'Masukkan ukuran dalam satuan milimeter (mm)'}
+                </p>
+              </div>
+            </div>
+
+            {/* Bore & Stroke Inputs */}
+            <div className="grid grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-[11.5px] text-white/50 font-medium ml-1 mb-1.5 block">
+                  Piston (Bore)
+                </label>
+                <div className="flex items-center bg-white/[0.05] focus-within:bg-white/[0.07] px-3.5 py-3.5 rounded-[18px] border border-white/[0.08] focus-within:border-rose-400/60 transition-all">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={pistonBore}
+                    onChange={(e) => handleNumberInput(e, setPistonBore)}
+                    placeholder="53.5"
+                    className="w-full bg-transparent text-white font-semibold tabular-nums outline-none text-[16px] placeholder:text-white/25"
+                  />
+                  <span className="text-white/40 text-[11.5px] font-semibold ml-1.5 shrink-0">
+                    mm
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11.5px] text-white/50 font-medium ml-1 mb-1.5 block">
+                  {lang === 'en' ? 'Stroke' : 'Langkah (Stroke)'}
+                </label>
+                <div className="flex items-center bg-white/[0.05] focus-within:bg-white/[0.07] px-3.5 py-3.5 rounded-[18px] border border-white/[0.08] focus-within:border-rose-400/60 transition-all">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={stroke}
+                    onChange={(e) => handleNumberInput(e, setStroke)}
+                    placeholder="55.2"
+                    className="w-full bg-transparent text-white font-semibold tabular-nums outline-none text-[16px] placeholder:text-white/25"
+                  />
+                  <span className="text-white/40 text-[11.5px] font-semibold ml-1.5 shrink-0">
+                    mm
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* 4-Way iOS Sliding Cylinder Selector */}
+            <div>
+              <label className="text-[11.5px] text-white/50 font-medium ml-1 mb-2 block">
+                {lang === 'en' ? 'Number of Cylinders' : 'Jumlah Silinder'}
+              </label>
+              <div className="relative rounded-full bg-white/[0.05] p-1 border border-white/[0.08]">
+                <div
+                  className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/4)] rounded-full bg-gradient-to-r from-rose-500 to-red-600 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_4px_14px_rgba(244,63,94,0.42)] transition-transform duration-[360ms] ease-[cubic-bezier(0.34,1.36,0.64,1)]"
+                  style={{ transform: `translateX(${cylIndex * 100}%)` }}
+                />
+                <div className="relative z-10 grid grid-cols-4">
+                  {cylinderOptions.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setCylinderCount(num)}
+                      className={`py-2.5 rounded-full text-[13.5px] font-bold tabular-nums transition-colors ${
+                        cylinderCount === num
+                          ? 'text-white'
+                          : 'text-white/45 hover:text-white/80'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* === FOOTER FORMULA NOTE === */}
+          <p className="ios-reveal ios-delay-3 text-[11px] text-white/35 text-center leading-relaxed px-4">
+            {lang === 'en'
+              ? 'Uses standard mechanical displacement formula (π/4 × Bore² × Stroke × Cylinders) for pure combustion chamber volume.'
+              : 'Menggunakan rumus standar teknik mesin (π/4 × Bore² × Stroke × Silinder) untuk menghitung kapasitas murni ruang bakar.'}
           </p>
         </div>
-      </header>
-
-      <div className="flex flex-col gap-6 relative z-10">
-        
-        {/* LAYAR HASIL KALKULASI */}
-        <div className="bg-gradient-to-br from-[#1c1c1e] to-[#0f0f11] rounded-[2.5rem] p-8 border border-white/5 shadow-2xl flex flex-col items-center justify-center relative overflow-hidden min-h-[220px]">
-          
-          <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
-          
-          <p className="text-[10px] text-gray-400 font-bold tracking-[0.3em] uppercase mb-2 relative z-10">
-             {lang === 'en' ? 'Total Displacement' : 'Total Kapasitas Mesin'}
-          </p>
-          
-          <div className="flex items-baseline gap-2 relative z-10">
-            <span className="text-[4.5rem] font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 leading-none">
-              {resultCC ? resultCC.toFixed(1) : '0.0'}
-            </span>
-            <span className="text-xl font-bold text-red-500">CC</span>
-          </div>
-
-          {resultCC && (
-            <div className="mt-6 px-4 py-1.5 bg-red-500/10 border border-red-500/20 rounded-full animate-in zoom-in duration-300">
-               <p className="text-[10px] text-red-400 font-bold">READY TO RACE 🏁</p>
-            </div>
-          )}
-        </div>
-
-        {/* INPUT SPESIFIKASI */}
-        <div className="bg-[#1c1c1e] rounded-[2rem] p-6 border border-white/5 flex flex-col gap-5">
-          
-          {/* INFO GAMBAR SILINDER (Opsional pemanis) */}
-          <div className="flex items-center gap-3 pb-4 border-b border-gray-800/50">
-             <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center border border-red-500/20">
-                <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-             </div>
-             <div>
-                <h2 className="text-sm font-bold text-white">{lang === 'en' ? 'Engine Specifications' : 'Spesifikasi Mesin'}</h2>
-                <p className="text-[10px] text-gray-500">{lang === 'en' ? 'Input data in Millimeters (mm)' : 'Input data dalam satuan Milimeter (mm)'}</p>
-             </div>
-          </div>
-
-          <div className="flex gap-4">
-             <div className="flex-1">
-               <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">Piston (Bore)</label>
-               <div className="flex items-center bg-[#262629] p-4 rounded-2xl border border-transparent focus-within:border-red-500/50 transition-colors">
-                 <input 
-                   type="text" 
-                   inputMode="decimal"
-                   value={pistonBore}
-                   onChange={(e) => handleNumberInput(e, setPistonBore)}
-                   placeholder="53.5" 
-                   className="w-full bg-transparent text-white font-bold outline-none text-base placeholder-gray-600"
-                 />
-                 <span className="text-gray-500 text-xs font-bold">mm</span>
-               </div>
-             </div>
-
-             <div className="flex-1">
-               <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">{lang === 'en' ? 'Stroke' : 'Langkah (Stroke)'}</label>
-               <div className="flex items-center bg-[#262629] p-4 rounded-2xl border border-transparent focus-within:border-red-500/50 transition-colors">
-                 <input 
-                   type="text" 
-                   inputMode="decimal"
-                   value={stroke}
-                   onChange={(e) => handleNumberInput(e, setStroke)}
-                   placeholder="55.2" 
-                   className="w-full bg-transparent text-white font-bold outline-none text-base placeholder-gray-600"
-                 />
-                 <span className="text-gray-500 text-xs font-bold">mm</span>
-               </div>
-             </div>
-          </div>
-
-          <div>
-            <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">{lang === 'en' ? 'Number of Cylinders' : 'Jumlah Silinder'}</label>
-            <div className="flex bg-[#262629] p-1.5 rounded-2xl border border-white/5">
-              {['1', '2', '3', '4'].map((num) => (
-                <button 
-                  key={num}
-                  type="button" 
-                  onClick={() => setCylinderCount(num)} 
-                  className={`flex-1 py-3 rounded-xl text-sm font-black transition-all ${cylinderCount === num ? 'bg-red-600 text-white shadow-lg shadow-red-600/30' : 'text-gray-500 hover:text-white'}`}
-                >
-                  {num}
-                </button>
-              ))}
-            </div>
-          </div>
-          
-        </div>
-        
-        <div className="text-center px-4">
-           <p className="text-[9px] text-gray-600 leading-relaxed font-medium">
-             {lang === 'en' ? 'This calculator uses standard mechanical engineering formulas. The result shown is the pure displacement inside the combustion chamber.' : 'Kalkulator ini menggunakan rumus standar teknik mesin mekanika. Hasil yang ditampilkan adalah kapasitas murni (Displacement) di dalam ruang bakar.'}
-           </p>
-        </div>
-
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

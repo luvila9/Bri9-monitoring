@@ -3,6 +3,11 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* iOS Motion Timing Curves */
+  --ios-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ios-smooth: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
@@ -31,4 +36,179 @@ body {
 .hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* =========================================
+   BRI9 iOS MOTION SYSTEM (SPRING PHYSICS)
+   ========================================= */
+
+@keyframes iosPageIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes iosSectionReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosSheetUp {
+  0% {
+    opacity: 0;
+    transform: translateY(48px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosModalPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes iosIconPop {
+  0% {
+    transform: scale(0.78) translateY(2px);
+  }
+  55% {
+    transform: scale(1.16) translateY(-2px);
+  }
+  100% {
+    transform: scale(1.05) translateY(0);
+  }
+}
+
+@keyframes iosAmbientFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(14px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes iosGlassSheen {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+@keyframes iosPillIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iosShimmer {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* Utility Classes */
+.ios-page-enter {
+  animation: iosPageIn 0.28s var(--ios-smooth) both;
+}
+
+.ios-reveal {
+  animation: iosSectionReveal 0.55s var(--ios-ease) both;
+}
+
+.ios-delay-1 { animation-delay: 40ms; }
+.ios-delay-2 { animation-delay: 90ms; }
+.ios-delay-3 { animation-delay: 140ms; }
+.ios-delay-4 { animation-delay: 190ms; }
+.ios-delay-5 { animation-delay: 240ms; }
+.ios-delay-6 { animation-delay: 290ms; }
+.ios-delay-7 { animation-delay: 340ms; }
+
+.ios-sheet-up {
+  animation: iosSheetUp 0.42s var(--ios-ease) both;
+}
+
+.ios-modal-pop {
+  animation: iosModalPop 0.34s var(--ios-spring) both;
+}
+
+.ios-icon-pop {
+  animation: iosIconPop 0.44s var(--ios-spring) both;
+}
+
+.ios-ambient-float {
+  animation: iosAmbientFloat 8s ease-in-out infinite;
+}
+
+.ios-pill-in {
+  max-width: calc(100vw - 2rem);
+  animation: iosPillIn 0.32s var(--ios-ease) both;
+}
+
+.ios-fade-in {
+  animation: iosFadeIn 0.2s ease-out forwards;
+}
+
+.ios-shimmer {
+  animation: iosShimmer 1.4s ease-in-out infinite;
+}
+
+.ios-press {
+  transition: transform 0.22s var(--ios-spring), background-color 0.2s ease, filter 0.2s ease;
+}
+
+.ios-press:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-page-enter,
+  .ios-reveal,
+  .ios-sheet-up,
+  .ios-modal-pop,
+  .ios-icon-pop,
+  .ios-ambient-float,
+  .ios-pill-in,
+  .ios-fade-in,
+  .ios-shimmer {
+    animation: none !important;
+  }
 }

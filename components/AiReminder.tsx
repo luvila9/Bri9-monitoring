@@ -5,83 +5,98 @@ import { db, auth } from '@/lib/firebase';
 import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import Link from 'next/link';
-
-// === IMPORT MESIN BAHASA ===
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function AiReminder() {
-   // === PELINDUNG BAHASA ANTI-ERROR ===
-   const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
+  const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
 
-   const [showNotif, setShowNotif] = useState(false);
-   const [userName, setUserName] = useState('User');
-   const [isVisible, setIsVisible] = useState(true);
+  const [showNotif, setShowNotif] = useState(false);
+  const [userName, setUserName] = useState('User');
+  const [isVisible, setIsVisible] = useState(true);
 
-   useEffect(() => {
-      const unsub = onAuthStateChanged(auth, async (user) => {
-         if (user) {
-            const storedName = localStorage.getItem('bri9_username') || user.email?.split('@')[0] || 'User';
-            setUserName(storedName);
-            
-            // 1. CEK DATABASE: Apakah ada jurnal hari ini?
-            const q = query(collection(db, "life_journal"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), limit(1));
-            const snapshot = await getDocs(q);
-            
-            let hasJournalToday = false;
-            if (!snapshot.empty) {
-               const lastDoc = snapshot.docs[0].data();
-               if (lastDoc.createdAt) {
-                  const lastDate = lastDoc.createdAt.toDate();
-                  const today = new Date();
-                  // Cek apakah tanggal, bulan, dan tahunnya sama persis dengan hari ini
-                  if (lastDate.toDateString() === today.toDateString()) {
-                     hasJournalToday = true;
-                  }
-               }
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!user) return;
+      try {
+        const storedName =
+          localStorage.getItem('bri9_username') || user.email?.split('@')[0] || 'User';
+        setUserName(storedName);
+
+        const q = query(
+          collection(db, 'life_journal'),
+          where('userId', '==', user.uid),
+          orderBy('createdAt', 'desc'),
+          limit(1)
+        );
+        const snapshot = await getDocs(q);
+
+        let hasJournalToday = false;
+        if (!snapshot.empty) {
+          const lastDoc = snapshot.docs[0].data();
+          if (lastDoc.createdAt) {
+            const lastDate = lastDoc.createdAt.toDate();
+            if (lastDate.toDateString() === new Date().toDateString()) {
+              hasJournalToday = true;
             }
+          }
+        }
 
-            // 2. JIKA BELUM ISI: Munculkan Notifikasi (TANPA MEMANGGIL API / HEMAT TOKEN)
-            if (!hasJournalToday) {
-               setShowNotif(true);
-            }
-         }
-      });
-      return () => unsub();
-   }, []);
+        if (!hasJournalToday) {
+          setShowNotif(true);
+        }
+      } catch (err) {
+        console.error('AiReminder Firestore Error:', err);
+      }
+    });
+    return () => unsub();
+  }, []);
 
-   if (!showNotif || !isVisible) return null;
+  if (!showNotif || !isVisible) return null;
 
-   // === PESAN STATIS YANG HANGAT & BILINGUAL ===
-   // Menggantikan API agar token tidak boros dan sapaan lebih personal
-   const aiMessage = lang === 'en'
-      ? `Hi ${userName}, how's your day going? Let's take a quick break and tell me about your day! ☕✨`
-      : `Hai ${userName}, bagaimana kabarmu hari ini? Yuk rehat sebentar dan ceritakan harimu kepadaku! ☕✨`;
+  const aiMessage =
+    lang === 'en'
+      ? `Hi ${userName}, take a quick break and log how your day is going.`
+      : `Hai ${userName}, yuk rehat sejenak dan catat harimu di jurnal.`;
 
-   return (
-      <div className="fixed top-6 left-4 right-4 z-[500] animate-in slide-in-from-top-10 fade-in duration-500">
-         <div className="bg-[#1c1c1e]/95 backdrop-blur-xl border border-blue-500/30 p-4 rounded-2xl shadow-[0_10px_30px_rgba(37,99,235,0.2)] flex items-center justify-between gap-3 relative">
-            
-            {/* Tombol Close (X) */}
-            <button onClick={() => setIsVisible(false)} className="absolute -top-2 -right-2 w-6 h-6 bg-gray-800 rounded-full flex items-center justify-center text-gray-400 hover:text-white border border-gray-600 shadow-md">
-               <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12"/></svg>
+  return (
+    <div className="fixed top-4 left-4 right-4 max-w-md mx-auto z-[500]">
+      <div className="relative rounded-[26px] bg-[#1a1a1f]/82 backdrop-blur-2xl border border-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_20px_50px_rgba(0,0,0,0.65)] p-3.5 flex items-center gap-3">
+        {/* Squircle Icon ala iOS App Icon */}
+        <div className="w-11 h-11 rounded-[14px] bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-600 shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] flex items-center justify-center shrink-0">
+          <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z" />
+          </svg>
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-0.5">
+            <span className="text-[12px] font-semibold text-white tracking-tight">
+              Bri9 Coach
+            </span>
+            <span className="text-[10.5px] text-white/40">now</span>
+          </div>
+          <p className="text-[12.5px] text-white/75 leading-snug line-clamp-2">
+            {aiMessage}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Link href="/journal">
+            <button className="px-3.5 py-2 rounded-full bg-[#0A84FF] hover:bg-[#1a8fff] active:scale-95 text-white text-[12px] font-semibold transition-all shadow-[0_4px_14px_rgba(10,132,255,0.4)]">
+              {lang === 'en' ? 'Open' : 'Tulis'}
             </button>
-
-            <div className="flex items-center gap-4">
-               <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0 border border-blue-500/30">
-                  <span className="text-xl animate-bounce">🤖</span>
-               </div>
-               <div>
-                  <h4 className="text-[11px] font-extrabold text-blue-400 uppercase tracking-widest mb-1">Incoming Transmission</h4>
-                  <p className="text-[13px] text-gray-200 leading-snug font-medium pr-2">{aiMessage}</p>
-               </div>
-            </div>
-            
-            <Link href="/journal">
-               <button className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap shadow-lg shadow-blue-500/30 shrink-0">
-                  {lang === 'en' ? 'Write Journal' : 'Tulis Jurnal'}
-               </button>
-            </Link>
-         </div>
+          </Link>
+          <button
+            onClick={() => setIsVisible(false)}
+            aria-label="Dismiss"
+            className="w-7 h-7 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/60 hover:text-white flex items-center justify-center transition"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </div>
-   );
+    </div>
+  );
 }

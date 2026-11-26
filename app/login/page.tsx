@@ -9,6 +9,7 @@ export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -16,25 +17,33 @@ export default function Login() {
     e.preventDefault();
     setIsLoading(true);
     setErrorMsg('');
-    
+
     try {
       // 1. Coba login
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
       // 2. Cek apakah email sudah diverifikasi
       if (!userCredential.user.emailVerified) {
-        // Jika belum, keluarkan (sign out) paksa dan tampilkan error
         await signOut(auth);
-        setErrorMsg("Email belum diverifikasi. Silakan cek Kotak Masuk atau Spam email Anda untuk mengaktifkan akun.");
+        setErrorMsg(
+          "Email belum diverifikasi. Silakan cek Kotak Masuk atau Spam email Anda untuk mengaktifkan akun."
+        );
         setIsLoading(false);
         return;
       }
 
       // 3. Jika sudah diverifikasi, arahkan ke Dashboard
-      router.push('/'); 
-      
+      router.push('/');
     } catch (error: any) {
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+      if (
+        error.code === 'auth/invalid-credential' ||
+        error.code === 'auth/wrong-password' ||
+        error.code === 'auth/user-not-found'
+      ) {
         setErrorMsg("Email atau password salah. Silakan coba lagi.");
       } else if (error.code === 'auth/too-many-requests') {
         setErrorMsg("Terlalu banyak percobaan gagal. Coba lagi nanti.");
@@ -47,63 +56,162 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-black text-white font-sans flex flex-col justify-center px-6 relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-fuchsia-600/10 rounded-full blur-3xl -ml-20 -mb-20 pointer-events-none"></div>
+    <div className="relative min-h-screen bg-[#050507] text-white select-none overflow-x-clip flex justify-center items-center px-5 py-10 font-sans">
+      {/* Ambient iOS Depth Glows */}
+      <div className="fixed top-[-120px] left-1/2 -translate-x-1/2 w-[420px] h-[300px] bg-gradient-to-b from-[#0A84FF]/22 via-indigo-600/12 to-transparent blur-[100px] pointer-events-none z-0 ios-ambient-float" />
+      <div className="fixed bottom-[-120px] left-1/2 -translate-x-1/2 w-[380px] h-[260px] bg-gradient-to-t from-fuchsia-600/14 via-purple-600/8 to-transparent blur-[100px] pointer-events-none z-0" />
 
-      <div className="relative z-10 w-full max-w-sm mx-auto">
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-20 h-20 bg-[#1c1c1e] rounded-3xl border border-white/10 flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.2)] mb-4">
-            <span className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tighter">
+      <main className="relative z-10 w-full max-w-sm mx-auto">
+        {/* === BRAND HEADER === */}
+        <div className="ios-reveal ios-delay-1 flex flex-col items-center mb-9 text-center">
+          <div className="relative w-20 h-20 rounded-[24px] bg-gradient-to-br from-[#23252e]/90 via-[#16171d]/92 to-[#101116]/95 backdrop-blur-2xl border border-white/[0.16] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),0_20px_50px_rgba(10,132,255,0.22)] flex items-center justify-center mb-5 overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-3 h-[1px] bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+            <span className="text-[26px] font-bold tracking-tight bg-gradient-to-b from-white via-white to-white/65 bg-clip-text text-transparent">
               Bri9
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-wide">Welcome Back</h1>
-          <p className="text-sm text-gray-400 mt-1">Sign in to monitor your assets.</p>
+
+          <h1 className="text-[25px] font-semibold tracking-tight text-white leading-tight">
+            Welcome Back
+          </h1>
+          <p className="text-[13.5px] text-white/50 mt-1.5 font-normal">
+            Sign in to monitor your finances & assets.
+          </p>
         </div>
 
-        <form onSubmit={handleLogin} className="flex flex-col gap-4">
-          <div className="bg-[#151515] rounded-2xl p-2 border border-white/5">
-            <input 
-              type="email" 
+        {/* === GLASS LOGIN FORM === */}
+        <form
+          onSubmit={handleLogin}
+          className="ios-reveal ios-delay-2 relative rounded-[30px] bg-[#15161b]/84 backdrop-blur-2xl border border-white/[0.12] shadow-[inset_0_1px_1px_rgba(255,255,255,0.16),0_24px_60px_rgba(0,0,0,0.55)] p-5 space-y-3.5 overflow-hidden"
+        >
+          <div className="pointer-events-none absolute top-0 inset-x-10 h-[1px] bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+
+          {/* Email Input */}
+          <div className="flex items-center gap-3 bg-white/[0.05] focus-within:bg-white/[0.08] px-4 py-3.5 rounded-[18px] border border-white/[0.08] focus-within:border-[#0A84FF]/65 transition-all">
+            <svg
+              className="w-4 h-4 text-white/40 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+              />
+            </svg>
+            <input
+              type="email"
               placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-transparent text-white px-4 py-3 outline-none text-sm placeholder-gray-500"
+              className="w-full bg-transparent text-white outline-none text-[14px] font-medium placeholder:text-white/30"
             />
           </div>
-          
-          <div className="bg-[#151515] rounded-2xl p-2 border border-white/5">
-            <input 
-              type="password" 
+
+          {/* Password Input */}
+          <div className="flex items-center gap-3 bg-white/[0.05] focus-within:bg-white/[0.08] px-4 py-3.5 rounded-[18px] border border-white/[0.08] focus-within:border-[#0A84FF]/65 transition-all">
+            <svg
+              className="w-4 h-4 text-white/40 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+            <input
+              type={showPassword ? "text" : "password"}
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full bg-transparent text-white px-4 py-3 outline-none text-sm placeholder-gray-500"
+              className="w-full bg-transparent text-white outline-none text-[14px] font-medium placeholder:text-white/30"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="text-white/40 hover:text-white/80 transition shrink-0 p-0.5"
+            >
+              {showPassword ? (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                  />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+              )}
+            </button>
           </div>
 
+          {/* Error Banner */}
           {errorMsg && (
-            <div className="bg-red-500/10 border border-red-500/20 p-3 rounded-xl mt-1">
-              <p className="text-[11px] leading-relaxed text-red-400 text-center font-medium">{errorMsg}</p>
+            <div className="ios-modal-pop rounded-[18px] bg-rose-500/12 border border-rose-400/25 px-4 py-3">
+              <p className="text-[12px] leading-relaxed text-rose-300 text-center font-medium">
+                {errorMsg}
+              </p>
             </div>
           )}
 
-          <button 
-            type="submit" 
+          {/* Submit Button */}
+          <button
+            type="submit"
             disabled={isLoading}
-            className={`w-full bg-white text-black font-semibold text-[15px] py-4 rounded-full mt-2 transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)] flex items-center justify-center ${isLoading ? 'opacity-70 cursor-not-allowed' : 'hover:scale-[1.02]'}`}
+            className={`ios-press w-full py-3.5 rounded-full font-semibold text-[15px] tracking-tight mt-1.5 flex items-center justify-center gap-2 transition-all ${
+              isLoading
+                ? 'bg-white/15 text-white/45 cursor-not-allowed'
+                : 'bg-[#0A84FF] hover:bg-[#1a8fff] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_10px_28px_rgba(10,132,255,0.42)]'
+            }`}
           >
-            {isLoading ? "Signing in..." : "Sign In"}
+            {isLoading ? (
+              <>
+                <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" strokeWidth="3.5" />
+                  <path className="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.37 0 0 5.37 0 12h4z" />
+                </svg>
+                <span>Signing in...</span>
+              </>
+            ) : (
+              <span>Sign In</span>
+            )}
           </button>
         </form>
 
-        <p className="text-xs text-gray-500 text-center mt-8">
-          Don't have an account? <Link href="/register" className="text-white font-medium hover:underline">Sign up</Link>
+        {/* Footer Sign Up Link */}
+        <p className="ios-reveal ios-delay-3 text-[12.5px] text-white/45 text-center mt-7">
+          Don&apos;t have an account?{' '}
+          <Link
+            href="/register"
+            className="text-[#3898FF] hover:text-sky-300 font-semibold transition"
+          >
+            Sign up
+          </Link>
         </p>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

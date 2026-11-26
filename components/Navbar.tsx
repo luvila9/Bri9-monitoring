@@ -1,49 +1,210 @@
 "use client";
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 interface NavbarProps {
   activeMenu: 'home' | 'analytics' | 'agenda' | 'history' | 'settings';
 }
 
-export default function Navbar({ activeMenu }: NavbarProps) {
-  return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#1c1c1e]/60 backdrop-blur-xl px-8 py-4 rounded-[2rem] flex justify-between items-center w-[90%] max-w-[360px] border border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)] z-50">
-      
-      {/* 1. Home */}
-      <Link href="/">
-        <button className={`hover:scale-110 transition-all ${activeMenu === 'home' ? 'text-white drop-shadow-md' : 'text-gray-500 hover:text-white'}`}>
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-        </button>
-      </Link>
-      
-      {/* 2. Analytics */}
-      <Link href="/analytics">
-        <button className={`hover:scale-110 transition-all ${activeMenu === 'analytics' ? 'text-white drop-shadow-md' : 'text-gray-500 hover:text-white'}`}>
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
-        </button>
-      </Link>
+// Menyimpan posisi tab sebelumnya agar pill tetap meluncur meski Navbar remount antar halaman
+let lastNavIndex = 0;
 
-      {/* 3. Agenda (BARU - TENGAH) */}
-      <Link href="/agenda">
-        <button className={`hover:scale-110 transition-all ${activeMenu === 'agenda' ? 'text-white drop-shadow-md' : 'text-gray-500 hover:text-white'}`}>
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-        </button>
-      </Link>
-      
-      {/* 4. History */}
-      <Link href="/history">
-        <button className={`hover:scale-110 transition-all ${activeMenu === 'history' ? 'text-white drop-shadow-md' : 'text-gray-500 hover:text-white'}`}>
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>
-        </button>
-      </Link>
-      
-      {/* 5. Settings */}
-      <Link href="/settings">
-        <button className={`hover:scale-110 transition-all ${activeMenu === 'settings' ? 'text-white drop-shadow-md' : 'text-gray-500 hover:text-white'}`}>
-          <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 C13.96,21.83,14.15,22,14.4,22h3.84c0.24,0,0.43-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
-        </button>
-      </Link>
-    </div>
+const navItems: {
+  id: NavbarProps['activeMenu'];
+  href: string;
+  label: string;
+  icon: (active: boolean) => React.ReactNode;
+}[] = [
+  {
+    id: 'home',
+    href: '/',
+    label: 'Home',
+    icon: (active) => (
+      <svg
+        className="w-[21px] h-[21px]"
+        viewBox="0 0 24 24"
+        fill={active ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={active ? 1.8 : 1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3.5 10.6L11.2 4.1a1.25 1.25 0 011.6 0l7.7 6.5" />
+        <path d="M5.5 9.5V19a1.8 1.8 0 001.8 1.8h9.4a1.8 1.8 0 001.8-1.8V9.5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'analytics',
+    href: '/analytics',
+    label: 'Stats',
+    icon: (active) => (
+      <svg
+        className="w-[21px] h-[21px]"
+        viewBox="0 0 24 24"
+        fill={active ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={active ? 1.8 : 1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="4" y="13" width="3.8" height="7" rx="1.4" />
+        <rect x="10.1" y="5" width="3.8" height="15" rx="1.4" />
+        <rect x="16.2" y="9.5" width="3.8" height="10.5" rx="1.4" />
+      </svg>
+    ),
+  },
+  {
+    id: 'agenda',
+    href: '/agenda',
+    label: 'Agenda',
+    icon: (active) => (
+      <svg
+        className="w-[21px] h-[21px]"
+        viewBox="0 0 24 24"
+        fill={active ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={active ? 1.8 : 1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" />
+        <path d="M8 3.2v3.2M16 3.2v3.2" />
+        <path
+          d="M9.2 13.4l2 2 3.8-4"
+          stroke={active ? '#0d1117' : 'currentColor'}
+          strokeWidth={2.1}
+          fill="none"
+        />
+      </svg>
+    ),
+  },
+  {
+    id: 'history',
+    href: '/history',
+    label: 'History',
+    icon: (active) => (
+      <svg
+        className="w-[21px] h-[21px]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={active ? 2.3 : 1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M7 4v14m0 0l-3-3m3 3l3-3" />
+        <path d="M17 20V6m0 0l-3 3m3-3l3 3" />
+      </svg>
+    ),
+  },
+  {
+    id: 'settings',
+    href: '/settings',
+    label: 'Settings',
+    icon: (active) => (
+      <svg
+        className="w-[21px] h-[21px]"
+        viewBox="0 0 24 24"
+        fill={active ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={active ? 1.7 : 1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="12" cy="12" r="3" fill={active ? '#0d1117' : 'none'} />
+        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+      </svg>
+    ),
+  },
+];
+
+export default function Navbar({ activeMenu }: NavbarProps) {
+  const targetIndex = Math.max(
+    0,
+    navItems.findIndex((item) => item.id === activeMenu)
+  );
+
+  // Mulai dari tab sebelumnya, lalu luncurkan ke tab target
+  const [pillIndex, setPillIndex] = useState(lastNavIndex);
+  const [isGliding, setIsGliding] = useState(false);
+
+  useEffect(() => {
+    if (pillIndex !== targetIndex) {
+      setIsGliding(true);
+      const raf = requestAnimationFrame(() => {
+        setPillIndex(targetIndex);
+        lastNavIndex = targetIndex;
+      });
+      const timer = setTimeout(() => setIsGliding(false), 420);
+      return () => {
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+      };
+    } else {
+      lastNavIndex = targetIndex;
+    }
+  }, [targetIndex]);
+
+  return (
+    <nav
+      aria-label="Bottom Navigation"
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 w-[92%] max-w-[390px] z-50"
+    >
+      <div className="relative rounded-full bg-[#16161a]/75 backdrop-blur-2xl backdrop-saturate-150 border border-white/[0.15] shadow-[inset_0_1px_1px_rgba(255,255,255,0.22),0_20px_50px_rgba(0,0,0,0.68)] p-1.5 overflow-hidden">
+        {/* Pantulan kaca atas */}
+        <div className="pointer-events-none absolute top-0 inset-x-10 h-[1px] bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+
+        {/* Liquid Glass Sliding Pill */}
+        <div
+          className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/5)] transition-transform duration-[440ms] ease-[cubic-bezier(0.34,1.38,0.64,1)]"
+          style={{ transform: `translateX(${pillIndex * 100}%)` }}
+        >
+          <div
+            className={`w-full h-full rounded-full bg-white/[0.14] border border-white/[0.16] shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_4px_16px_rgba(56,152,255,0.18)] transition-transform duration-300 ${
+              isGliding ? 'scale-x-110 scale-y-95 bg-white/[0.18]' : 'scale-100'
+            }`}
+          />
+        </div>
+
+        <div className="relative z-10 grid grid-cols-5 items-center">
+          {navItems.map((item, idx) => {
+            const isActive = activeMenu === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                onClick={() => {
+                  setIsGliding(true);
+                  setPillIndex(idx);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 rounded-full transition-all duration-200 active:scale-[0.86] ${
+                  isActive
+                    ? 'text-[#3898FF]'
+                    : 'text-white/50 hover:text-white/85'
+                }`}
+              >
+                <span
+                  key={`${item.id}-${isActive ? 'on' : 'off'}`}
+                  className={isActive ? 'ios-icon-pop' : 'transition-transform duration-200'}
+                >
+                  {item.icon(isActive)}
+                </span>
+                <span
+                  className={`text-[10px] leading-none tracking-tight transition-all duration-200 ${
+                    isActive
+                      ? 'font-semibold text-[#5EB0FF] translate-y-0 opacity-100'
+                      : 'font-medium text-white/45 opacity-80'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </nav>
   );
 }
