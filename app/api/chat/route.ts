@@ -12,55 +12,63 @@ export async function OPTIONS() {
 
 export async function POST(req: Request) {
   try {
-    const { text, userName } = await req.json();
-    const apiKey = process.env.GEMINI_API_KEY;
+    const { text, userName, lang } = await req.json();
+
+    const apiKey =
+      process.env.GROQ_API_KEY ||
+      process.env['groq.apikey'] ||
+      process.env.NEXT_PUBLIC_GROQ_API_KEY;
 
     if (!apiKey) {
+      const msg = 'GROQ_API_KEY belum terbaca di .env.local atau Environment Variables Vercel.';
       return NextResponse.json(
-        { insight: '🚨 GEMINI_API_KEY belum terpasang di Vercel Environment Variables.' },
+        { error: msg, insight: `🚨 ${msg}` },
         { status: 500, headers: corsHeaders }
       );
     }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Kamu adalah Bri9 AI Coach untuk ${userName || 'Chief'}. Balas dengan gaya santai, suportif, dan singkat dalam bahasa yang sama dengan pesan ini: "${text}"`,
-                },
-              ],
-            },
-          ],
-        }),
-      }
-    );
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          {
+            role: 'system',
+            content: `Kamu adalah Bri9 AI Coach untuk ${userName || 'Chief'}. Balas dengan gaya santai, hangat, suportif, dan singkat (maksimal 3-4 kalimat) dalam bahasa ${lang === 'en' ? 'Inggris' : 'Indonesia'} tanpa tanda bintang markdown.`,
+          },
+          {
+            role: 'user',
+            content: text,
+          },
+        ],
+        temperature: 0.7,
+        max_tokens: 300,
+      }),
+    });
 
     const data = await res.json();
 
     if (!res.ok) {
-      console.error('Gemini API Error:', data);
-      const errMsg = data?.error?.message || `HTTP ${res.status}`;
+      const errMsg = data?.error?.message || `Groq API HTTP ${res.status}`;
       return NextResponse.json(
-        { insight: `🚨 Gemini API Error (${res.status}): ${errMsg}` },
+        { error: errMsg, insight: `🚨 Groq Error (${res.status}): ${errMsg}` },
         { status: res.status, headers: corsHeaders }
       );
     }
 
     const insight =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      data?.choices?.[0]?.message?.content?.trim() ||
       'Maaf, AI belum menghasilkan jawaban.';
 
     return NextResponse.json({ insight }, { headers: corsHeaders });
   } catch (error: any) {
-    console.error('Internal Route Error:', error);
+    const errMsg = error?.message || 'Unknown error';
     return NextResponse.json(
-      { insight: `🚨 Gangguan internal: ${error?.message || 'Unknown error'}` },
+      { error: errMsg, insight: `🚨 Internal Error: ${errMsg}` },
       { status: 500, headers: corsHeaders }
     );
   }
