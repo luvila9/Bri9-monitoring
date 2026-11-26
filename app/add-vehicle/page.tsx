@@ -16,6 +16,9 @@ export default function AddVehicle() {
 
   const vehicleOptions = ['Motor', 'Mobil'];
 
+  // === FITUR BARU: STATE KAPASITAS TANGKI ===
+  const [tankCapacity, setTankCapacity] = useState('');
+
   // STATE KAPASITAS MESIN (STANDAR & BORE UP)
   const [manualCC, setManualCC] = useState(''); 
   const [isBoreUp, setIsBoreUp] = useState(false);
@@ -32,7 +35,7 @@ export default function AddVehicle() {
   const [klepEx, setKlepEx] = useState('');
   const [throttleBody, setThrottleBody] = useState('');
   const [compressionRatio, setCompressionRatio] = useState('');
-  const [camshaft, setCamshaft] = useState(''); // Noken as (teks bebas, misal: "BRT T1" atau "Lift 8.5")
+  const [camshaft, setCamshaft] = useState('');
 
   const [resultCC, setResultCC] = useState<number | null>(null);
   const [resultInjector, setResultInjector] = useState<number | null>(null);
@@ -89,11 +92,16 @@ export default function AddVehicle() {
       return;
     }
     
-    // Validasi WAJIB CC MESIN
     const finalCC = isBoreUp ? resultCC : parseFloat(manualCC);
 
     if (!finalCC || finalCC <= 0) {
       showHud(isBoreUp ? "Lengkapi ukuran Piston & Stroke untuk hitung CC!" : "Kapasitas Mesin (CC) wajib diisi!", "error");
+      return;
+    }
+
+    // Validasi Tangki
+    if (!tankCapacity || parseFloat(tankCapacity) <= 0) {
+      showHud("Kapasitas Tangki Bensin wajib diisi!", "error");
       return;
     }
 
@@ -107,20 +115,21 @@ export default function AddVehicle() {
         plate: plateNumber.trim().toUpperCase(),
         name: finalVehicleName,
         type: vehicleType,
+        
+        // === FITUR BARU: SAVE KAPASITAS TANGKI KE DB ===
+        tankCapacity: parseFloat(tankCapacity) || 0,
+        
         engineSpecs: {
            isBoreUp: isBoreUp,
            calculatedCC: finalCC,
-           // Dimensi Blok & Kruk As
            piston: isBoreUp ? parseFloat(pistonBore) : null,
            strokeOri: isBoreUp ? parseFloat(baseStroke) : null,
            strokeUp: isBoreUp ? (parseFloat(strokeUp) || 0) : null,
            totalStroke: isBoreUp ? totalStrokeCalculated : null,
            cylinders: isBoreUp ? parseInt(cylinderCount) : 1,
            maxRpm: isBoreUp ? parseInt(targetRpm) : null,
-           // Hasil Analisa Mekanik
            pistonSpeed: isBoreUp ? resultPistonSpeed : null,
            injectorFlow: isBoreUp ? resultInjector : null,
-           // Jurnal Komponen Racing
            klepIn: isBoreUp && klepIn ? parseFloat(klepIn) : null,
            klepEx: isBoreUp && klepEx ? parseFloat(klepEx) : null,
            throttleBody: isBoreUp && throttleBody ? parseFloat(throttleBody) : null,
@@ -200,6 +209,19 @@ export default function AddVehicle() {
           <input type="text" value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} placeholder="e.g., Honda Vario 150 / Z1000" className="w-full bg-[#262629] p-4 rounded-2xl text-white outline-none text-sm placeholder-gray-600 focus:border-gray-500 border border-transparent transition-colors"/>
         </div>
 
+        {/* === FITUR BARU: UI INPUT KAPASITAS TANGKI === */}
+        <div className="bg-[#1c1c1e] rounded-[2rem] p-5 border border-white/5">
+          <label className="text-xs text-gray-500 ml-1 mb-2 block">Kapasitas Tangki Bensin (Liter) <span className="text-red-500">*</span></label>
+          <input 
+            type="text" 
+            inputMode="decimal" 
+            value={tankCapacity} 
+            onChange={(e) => handleNumberInput(e, setTankCapacity)} 
+            placeholder="e.g., 4.3 (Kharisma) / 42 (Mobil)" 
+            className="w-full bg-[#262629] p-4 rounded-2xl text-white outline-none text-sm placeholder-gray-600 focus:border-gray-500 border border-transparent transition-colors"
+          />
+        </div>
+
         {/* --- KAPASITAS MESIN (STANDAR & BORE UP) --- */}
         {vehicleType === 'Motor' && (
            <div className={`bg-[#1c1c1e] rounded-[2rem] p-5 border transition-all duration-300 ${isBoreUp ? 'border-red-500/30 shadow-[0_0_20px_rgba(239,68,68,0.1)]' : 'border-blue-500/20'}`}>
@@ -211,7 +233,6 @@ export default function AddVehicle() {
                  </div>
               </div>
 
-              {/* TAMPILAN STANDAR JIKA TIDAK BORE UP */}
               {!isBoreUp && (
                  <div className="flex items-center bg-[#262629] p-4 rounded-2xl border border-transparent focus-within:border-blue-500/50 transition-colors animate-in fade-in">
                    <input type="text" inputMode="numeric" value={manualCC} onChange={(e) => handleNumberInput(e, setManualCC)} placeholder="e.g. 150 / 1000" className="w-full bg-transparent text-white font-bold outline-none text-base placeholder-gray-600"/>
@@ -232,7 +253,6 @@ export default function AddVehicle() {
               {isBoreUp && (
                  <div className="mt-6 pt-6 border-t border-red-500/20 animate-in fade-in slide-in-from-top-4 duration-500 flex flex-col gap-6">
                     
-                    {/* PANEL HASIL MEKANIK PRO */}
                     <div className="bg-black/40 rounded-2xl p-4 border border-red-500/20 flex flex-col gap-3 relative overflow-hidden">
                        <div className="absolute top-0 right-0 w-24 h-24 bg-red-500/5 rounded-full blur-2xl -mr-10 -mt-10"></div>
                        
@@ -259,7 +279,6 @@ export default function AddVehicle() {
                        </div>
                     </div>
 
-                    {/* SEKSI 1: DIMENSI BLOK (WAJIB) */}
                     <div className="flex flex-col gap-3">
                       <h4 className="text-[10px] font-bold text-red-400 uppercase tracking-widest px-1">1. Dimensi Blok Mesin (Wajib)</h4>
                       <div className="flex gap-3">
@@ -292,7 +311,6 @@ export default function AddVehicle() {
                       </div>
                     </div>
 
-                    {/* SEKSI 2: JURNAL KOMPONEN (OPSIONAL) */}
                     <div className="flex flex-col gap-3 pt-4 border-t border-white/5">
                       <h4 className="text-[10px] font-bold text-gray-300 uppercase tracking-widest px-1">2. Jurnal Spesifikasi (Opsional)</h4>
                       

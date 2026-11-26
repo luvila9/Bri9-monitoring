@@ -27,6 +27,18 @@ export default function Settings() {
   const [isManageVehiclesOpen, setIsManageVehiclesOpen] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; vehicleId: string; plateName: string } | null>(null);
 
+  // === DAFTAR LENGKAP HARGA BBM PERTAMINA TERBARU ===
+  const [isManageFuelOpen, setIsManageFuelOpen] = useState(false);
+  const [fuelPrices, setFuelPrices] = useState({
+    Pertalite: 10000,
+    Biosolar: 6800,
+    Pertamax: 16250,
+    'Pertamax Green 95': 17000,
+    'Pertamax Turbo': 19300,
+    Dexlite: 19700,
+    'Pertamina Dex': 21150
+  });
+
   useEffect(() => {
     const savedNotif = localStorage.getItem('bri9_notif');
     if (savedNotif !== null) setNotif(savedNotif === 'true');
@@ -46,6 +58,10 @@ export default function Settings() {
               if (data.profilePic) {
                  setProfilePic(data.profilePic);
                  localStorage.setItem('bri9_profile_pic', data.profilePic);
+              }
+              // Tarik harga BBM personal dari DB
+              if (data.fuelPrices) {
+                 setFuelPrices(data.fuelPrices);
               }
            }
         });
@@ -185,6 +201,24 @@ export default function Settings() {
     }
   };
 
+  const handleSaveFuelPrices = async () => {
+    if (!userUid) return;
+    showHud("Menyimpan harga BBM...", "loading");
+    try {
+      await setDoc(doc(db, "users", userUid), { fuelPrices }, { merge: true });
+      setIsManageFuelOpen(false);
+      showHud("Harga BBM berhasil diperbarui!", "success");
+    } catch (error) {
+      showHud("Gagal menyimpan harga BBM", "error");
+    }
+  };
+
+  const formatThousand = (val: number) => val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const handleFuelPriceChange = (key: string, value: string) => {
+    const num = Number(value.replace(/[^0-9]/g, ''));
+    setFuelPrices(prev => ({ ...prev, [key]: num }));
+  };
+
   const handleLogout = async () => {
     showHud("Signing Out...", "loading");
     setTimeout(async () => {
@@ -216,14 +250,50 @@ export default function Settings() {
                <div className="w-14 h-14 bg-red-500/10 rounded-full flex items-center justify-center text-red-500 mb-4 mx-auto">
                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                </div>
-               <h3 className="text-lg font-bold text-center text-white mb-2">{t('delete_vehicle')}</h3>
+               <h3 className="text-lg font-bold text-center text-white mb-2">{t('delete_vehicle') || 'Hapus Kendaraan'}</h3>
                <p className="text-sm text-gray-400 text-center mb-6 leading-relaxed">
                  Anda akan menghapus <span className="text-white font-semibold">{confirmDialog.plateName}</span>. Riwayat servis dan isi bensin sebelumnya akan tetap aman di database.
                </p>
                <div className="flex gap-3">
-                 <button onClick={() => setConfirmDialog(null)} className="flex-1 py-3.5 rounded-xl bg-[#262629] text-white font-medium text-sm hover:bg-[#333336] transition-colors">{t('cancel')}</button>
-                 <button onClick={executeDeleteVehicle} className="flex-1 py-3.5 rounded-xl bg-red-500 text-white font-medium text-sm hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20">{t('yes_delete')}</button>
+                 <button onClick={() => setConfirmDialog(null)} className="flex-1 py-3.5 rounded-xl bg-[#262629] text-white font-medium text-sm hover:bg-[#333336] transition-colors">{t('cancel') || 'Batal'}</button>
+                 <button onClick={executeDeleteVehicle} className="flex-1 py-3.5 rounded-xl bg-red-500 text-white font-medium text-sm hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20">{t('yes_delete') || 'Hapus'}</button>
                </div>
+            </div>
+          </div>
+        )}
+
+        {isManageFuelOpen && (
+          <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex flex-col p-6 animate-in slide-in-from-bottom-full duration-300">
+            <header className="flex justify-between items-center mt-8 mb-8 max-w-md mx-auto w-full">
+              <h2 className="text-2xl font-bold text-white tracking-tight">Update Harga BBM</h2>
+              <button onClick={() => setIsManageFuelOpen(false)} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors">
+                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </header>
+            
+            <div className="flex flex-col gap-4 overflow-y-auto max-w-md mx-auto w-full hide-scrollbar pb-20">
+               <p className="text-sm text-gray-400 mb-2">Sesuaikan harga BBM per liter dengan harga di SPBU daerah Anda saat ini.</p>
+               
+               {Object.keys(fuelPrices).map((fuel) => (
+                 <div key={fuel} className="bg-[#151515] border border-white/5 rounded-3xl p-5 shadow-lg">
+                    <label className="text-xs text-gray-400 font-bold uppercase tracking-widest block mb-2">{fuel}</label>
+                    <div className="flex items-center bg-[#262629] p-4 rounded-2xl border border-transparent focus-within:border-gray-500 transition-colors">
+                      <span className="text-gray-400 text-sm font-medium mr-2">Rp</span>
+                      <input 
+                        type="text" 
+                        inputMode="numeric" 
+                        value={formatThousand(fuelPrices[fuel as keyof typeof fuelPrices])} 
+                        onChange={(e) => handleFuelPriceChange(fuel, e.target.value)} 
+                        className="w-full bg-transparent text-white font-bold outline-none text-base placeholder-gray-500"
+                      />
+                      <span className="text-gray-500 text-xs font-bold ml-2">/ L</span>
+                    </div>
+                 </div>
+               ))}
+
+               <button onClick={handleSaveFuelPrices} className="w-full bg-blue-600 text-white font-bold text-[15px] py-4 rounded-full mt-4 transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)] hover:bg-blue-500 hover:scale-[1.02]">
+                 Simpan Harga Baru
+               </button>
             </div>
           </div>
         )}
@@ -231,7 +301,7 @@ export default function Settings() {
         {isManageVehiclesOpen && (
           <div className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex flex-col p-6 animate-in slide-in-from-bottom-full duration-300">
             <header className="flex justify-between items-center mt-8 mb-8 max-w-md mx-auto w-full">
-              <h2 className="text-2xl font-bold text-white tracking-tight">{t('manage_vehicle')}</h2>
+              <h2 className="text-2xl font-bold text-white tracking-tight">{t('manage_vehicle') || 'Kelola Kendaraan'}</h2>
               <button onClick={() => setIsManageVehiclesOpen(false)} className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-colors">
                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
@@ -239,7 +309,7 @@ export default function Settings() {
             
             <div className="flex flex-col gap-4 overflow-y-auto max-w-md mx-auto w-full hide-scrollbar pb-20">
               {vehicles.length === 0 ? (
-                <div className="text-center py-10"><p className="text-gray-500 text-sm">{t('no_vehicle')}</p></div>
+                <div className="text-center py-10"><p className="text-gray-500 text-sm">{t('no_vehicle') || 'Tidak ada kendaraan'}</p></div>
               ) : (
                 vehicles.map((v) => (
                   <div key={v.id} className="bg-[#151515] border border-white/5 rounded-3xl p-5 flex justify-between items-center shadow-lg">
@@ -283,33 +353,43 @@ export default function Settings() {
 
         <div className="px-6 flex flex-col gap-6">
           <div>
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 ml-2">{t('data_report')}</h3>
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 ml-2">{t('data_report') || 'Data & Laporan'}</h3>
             <div className="bg-[#151515] rounded-[1.5rem] border border-white/5 flex flex-col overflow-hidden">
               <div className="flex justify-between items-center p-5 border-b border-white/5 cursor-pointer hover:bg-white/5" onClick={handleExportData}>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg></div>
-                  <span className="text-sm font-medium text-gray-200">{t('export_excel')}</span>
+                  <span className="text-sm font-medium text-gray-200">{t('export_excel') || 'Export ke Excel'}</span>
                 </div>
               </div>
               <div className="flex justify-between items-center p-5 border-b border-white/5 cursor-pointer hover:bg-white/5" onClick={() => setIsManageVehiclesOpen(true)}>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center text-amber-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg></div>
-                  <span className="text-sm font-medium text-gray-200">{t('manage_vehicle')}</span>
+                  <span className="text-sm font-medium text-gray-200">{t('manage_vehicle') || 'Kelola Kendaraan'}</span>
                 </div>
                 <span className="text-gray-500 text-sm">&gt;</span>
               </div>
+              
+              <div className="flex justify-between items-center p-5 border-b border-white/5 cursor-pointer hover:bg-white/5" onClick={() => setIsManageFuelOpen(true)}>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-400">
+                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  </div>
+                  <span className="text-sm font-medium text-gray-200">Update Harga BBM Dasar</span>
+                </div>
+                <span className="text-gray-500 text-sm">&gt;</span>
+              </div>
+
             </div>
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 ml-2">{t('preferences')}</h3>
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 ml-2">{t('preferences') || 'Preferensi'}</h3>
             <div className="bg-[#151515] rounded-[1.5rem] border border-white/5 flex flex-col overflow-hidden">
               
-              {/* TOMBOL GANTI BAHASA BARU */}
               <div className="flex justify-between items-center p-5 border-b border-white/5 cursor-pointer hover:bg-white/5" onClick={toggleLanguage}>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-orange-500/10 flex items-center justify-center text-orange-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" /></svg></div>
-                  <span className="text-sm font-medium text-gray-200">{t('language')}</span>
+                  <span className="text-sm font-medium text-gray-200">{t('language') || 'Bahasa'}</span>
                 </div>
                 <span className="text-gray-400 text-xs font-bold bg-[#1c1c1e] px-3 py-1 rounded-full border border-gray-700 uppercase">{lang}</span>
               </div>
@@ -317,14 +397,14 @@ export default function Settings() {
               <div className="flex justify-between items-center p-5 border-b border-white/5 cursor-pointer hover:bg-white/5" onClick={() => { setNotif(!notif); localStorage.setItem('bri9_notif', String(!notif)); }}>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg></div>
-                  <span className="text-sm font-medium text-gray-200">{t('push_notif')}</span>
+                  <span className="text-sm font-medium text-gray-200">{t('push_notif') || 'Notifikasi'}</span>
                 </div>
                 <button className={`w-12 h-6 rounded-full flex items-center p-1 transition-colors ${notif ? 'bg-blue-500' : 'bg-gray-700'}`}><div className={`w-4 h-4 bg-white rounded-full transition-transform ${notif ? 'translate-x-6' : 'translate-x-0'}`}></div></button>
               </div>
               <div className="flex justify-between items-center p-5 cursor-pointer hover:bg-white/5" onClick={() => showHud("Link ganti password dikirim ke email!", "success")}>
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-400"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg></div>
-                  <span className="text-sm font-medium text-gray-200">{t('change_pass')}</span>
+                  <span className="text-sm font-medium text-gray-200">{t('change_pass') || 'Ganti Password'}</span>
                 </div>
                 <span className="text-gray-500 text-sm">&gt;</span>
               </div>
@@ -333,10 +413,10 @@ export default function Settings() {
 
           <div className="mt-4 flex flex-col gap-3">
             <button onClick={() => showHud("Silakan hubungi Support untuk mereset akun.", "error")} className="w-full py-4 rounded-xl bg-[#1c1c1e] text-gray-400 font-semibold text-sm border border-white/5 hover:bg-[#252528] transition-colors">
-              {t('reset_data')}
+              {t('reset_data') || 'Reset Data'}
             </button>
             <button onClick={handleLogout} className="w-full py-4 rounded-xl bg-red-500/10 text-red-500 font-semibold text-sm border border-red-500/20 hover:bg-red-500/20 transition-colors">
-              {t('sign_out')}
+              {t('sign_out') || 'Keluar'}
             </button>
           </div>
         </div>

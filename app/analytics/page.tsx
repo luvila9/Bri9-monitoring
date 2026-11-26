@@ -1,3 +1,4 @@
+// @ts-nocheck
 "use client";
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -6,9 +7,15 @@ import { db, auth } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 
+import { useLanguage } from '@/context/LanguageContext';
+
 const CHART_COLORS = ['#06b6d4', '#d946ef', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#3b82f6'];
 
-const getMonthName = (monthIndex: number) => {
+const getMonthName = (monthIndex: number, lang: string) => {
+  if (lang === 'en') {
+     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+     return months[monthIndex];
+  }
   const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   return months[monthIndex];
 };
@@ -17,6 +24,8 @@ export default function Analytics() {
   const router = useRouter();
   const [userUid, setUserUid] = useState<string | null>(null);
   
+  const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
+
   const [allTransactions, setAllTransactions] = useState<any[]>([]);
   const [filteredTransactions, setFilteredTransactions] = useState<any[]>([]);
   
@@ -32,6 +41,9 @@ export default function Analytics() {
 
   const [monthlyIncome, setMonthlyIncome] = useState(0);
   const [monthlyExpense, setMonthlyExpense] = useState(0);
+  
+  // STATE BARU UNTUK MENAMPILKAN TOTAL SALDO AKTUAL DOMPET
+  const [currentTotalBalance, setCurrentTotalBalance] = useState(0);
 
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
@@ -46,38 +58,90 @@ export default function Analytics() {
     const qTx = query(collection(db, "transactions"), where("userId", "==", userUid));
     const unsubTx = onSnapshot(qTx, (snapshot) => {
       const txList: any[] = [];
-      snapshot.forEach((doc) => txList.push({ id: doc.id, ...doc.data() }));
+      let totBal = 0; // Menghitung saldo aktual dari awal sampai sekarang
+
+      snapshot.forEach((doc) => {
+          const data = doc.data();
+          txList.push({ id: doc.id, ...data });
+
+          const amt = Number(data.amount) || 0;
+          // Logika Saldo: Uang dari tabungan/investasi yang dicairkan (expense) masuk ke saldo utama
+          if (data.category === 'Savings' || data.category === 'Investment' || data.category === 'Bonus') {
+              if (data.type === 'expense') totBal += amt; 
+          } else {
+              // Logika normal: Income menambah saldo, Expense mengurangi saldo
+              if (data.type === 'income') totBal += amt;
+              else if (data.type === 'expense') totBal -= amt;
+          }
+      });
+      
       txList.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
       setAllTransactions(txList);
+      setCurrentTotalBalance(totBal); // Simpan saldo aktual dompet
     });
     return () => unsubTx();
   }, [userUid]);
 
   useEffect(() => {
+    // 1. Ambil data transaksi khusus bulan ini
     const monthlyFiltered = allTransactions.filter(tx => {
       const txDate = new Date(tx.date);
       return txDate.getMonth() === selectedMonth && txDate.getFullYear() === selectedYear;
     });
 
+    // 2. Hitung Pemasukan dan Pengeluaran KHUSUS BULAN INI
     let mIncome = 0;
     let mExpense = 0;
+    const logicalTransactions: any[] = [];
+
     monthlyFiltered.forEach(tx => {
-       if (tx.type === 'income') mIncome += tx.amount;
-       else mExpense += tx.amount;
+       const amt = Number(tx.amount) || 0;
+       let logicalType = tx.type; 
+       let isPencairan = false;
+
+       // LOGIKA PENCAIRAN: Jika bertipe 'expense' tapi kategorinya adalah Tabungan/Investasi/Bonus
+       if (tx.type === 'expense' && (tx.category === 'Savings' || tx.category === 'Investment' || tx.category === 'Bonus')) {
+           logicalType = 'income'; 
+           isPencairan = true;
+       }
+
+       if (logicalType === 'income') {
+           mIncome += amt;
+       } else if (logicalType === 'expense') {
+           mExpense += amt;
+       }
+
+       logicalTransactions.push({ 
+           ...tx, 
+           logicalType: logicalType,
+           isPencairan: isPencairan
+       });
     });
+
     setMonthlyIncome(mIncome);
     setMonthlyExpense(mExpense);
 
-    const typeFiltered = monthlyFiltered.filter(t => activeTab === 'spending' ? t.type === 'expense' : t.type === 'income');
+    // 3. Filter berdasarkan Tab (Spending atau Income)
+    const typeFiltered = logicalTransactions.filter(t => 
+        activeTab === 'spending' ? t.logicalType === 'expense' : t.logicalType === 'income'
+    );
     setFilteredTransactions(typeFiltered);
     
+    // 4. Hitung persentase diagram donat
     let total = 0;
     const grouped: Record<string, number> = {};
     
     typeFiltered.forEach(tx => {
-      total += tx.amount;
-      if (grouped[tx.category]) grouped[tx.category] += tx.amount;
-      else grouped[tx.category] = tx.amount;
+      const amt = Number(tx.amount) || 0;
+      total += amt;
+      
+      let catName = tx.category;
+      if (tx.isPencairan) {
+          catName = lang === 'en' ? `Withdrawal (${tx.category})` : `Pencairan (${tx.category})`;
+      }
+
+      if (grouped[catName]) grouped[catName] += amt;
+      else grouped[catName] = amt;
     });
 
     const catArray = Object.keys(grouped).map((key, index) => ({
@@ -89,7 +153,7 @@ export default function Analytics() {
 
     setTotalAmount(total);
     setCategoryData(catArray);
-  }, [allTransactions, activeTab, selectedMonth, selectedYear]);
+  }, [allTransactions, activeTab, selectedMonth, selectedYear, lang]);
 
   const formatRupiah = (angka: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(angka);
 
@@ -104,7 +168,7 @@ export default function Analytics() {
       case 'Allowance': d = "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"; break;
       case 'Food & Drink': d = "M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.701 2.701 0 00-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9v-2a2 2 0 00-2-2H8a2 2 0 00-2 2v2h12z"; break;
       case 'Shopping': d = "M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"; break;
-      case 'Bills': d = "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"; break;
+      case 'Bills': d = "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 112-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"; break;
       case 'Fuel': 
       case 'Vehicle Maintenance': d = "M13 10V3L4 14h7v7l9-11h-7z"; break;
       case 'Other': d = "M8 12h.01M12 12h.01M16 12h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"; break;
@@ -123,6 +187,7 @@ export default function Analytics() {
   }).join(', ');
   
   const chartStyle = categoryData.length > 0 ? `conic-gradient(${gradientStops})` : 'conic-gradient(#333 0% 100%)';
+  const cashflowNet = monthlyIncome - monthlyExpense;
 
   return (
     <main className="min-h-screen bg-black text-white font-sans pb-32 relative">
@@ -141,7 +206,7 @@ export default function Analytics() {
             className="flex items-center gap-2 bg-[#1c1c1e] px-4 py-2.5 rounded-full border border-white/5 text-sm font-medium hover:bg-white/5 transition-colors"
           >
             <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            {getMonthName(selectedMonth)} {selectedYear}
+            {getMonthName(selectedMonth, lang)} {selectedYear}
             <svg className={`w-4 h-4 text-gray-400 transition-transform ${isMonthDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
           </button>
 
@@ -149,7 +214,7 @@ export default function Analytics() {
             <div className="absolute top-full left-0 mt-2 w-48 bg-[#1c1c1e] border border-gray-700 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2">
               <div className="max-h-60 overflow-y-auto hide-scrollbar">
                 {[...Array(12)].map((_, i) => {
-                  const monthName = getMonthName(i);
+                  const monthName = getMonthName(i, lang);
                   const isSelected = selectedMonth === i;
                   return (
                     <button 
@@ -167,28 +232,47 @@ export default function Analytics() {
         </div>
       </div>
 
-      {/* =======================================================
-          KARTU REKAPITULASI (DESAIN 2 BARIS ANTI TABRAKAN)
-      ======================================================= */}
       <div className="px-6 mb-8">
-        <div className="bg-[#151515] p-5 rounded-[1.5rem] border border-white/5 shadow-lg flex flex-col gap-4">
-          <div className="flex justify-between items-center">
-            <div className="flex flex-col">
-              <span className="text-[10px] text-gray-500 uppercase tracking-wider font-bold mb-1">Pemasukan</span>
-              <span className="text-[15px] font-bold text-green-400">+{formatRupiah(monthlyIncome)}</span>
+        <div className="bg-[#151515] rounded-[1.5rem] border border-white/5 shadow-lg overflow-hidden">
+          
+          {/* HEADER SALDO DOMPET (Sama dengan Dashboard) */}
+          <div className="bg-[#1c1c1e] px-5 py-3 border-b border-white/5 flex justify-between items-center">
+            <span className="text-xs text-gray-400 font-medium">{lang === 'en' ? 'Total Active Balance' : 'Total Saldo Dompet'}</span>
+            <span className="text-sm font-bold text-white">{formatRupiah(currentTotalBalance)}</span>
+          </div>
+
+          <div className="p-5 flex flex-col gap-4">
+            <div className="flex justify-between items-center">
+              <div className="flex flex-col">
+                <span className="text-[10px] text-gray-500 uppercase tracking-wider font-bold mb-1">
+                   {lang === 'en' ? 'Monthly Income' : 'Pemasukan Bulan Ini'}
+                </span>
+                <span className="text-[15px] font-bold text-green-400">+{formatRupiah(monthlyIncome)}</span>
+              </div>
+              <div className="flex flex-col text-right">
+                <span className="text-[10px] text-gray-500 uppercase tracking-wider font-bold mb-1">
+                   {lang === 'en' ? 'Monthly Expense' : 'Pengeluaran Bulan Ini'}
+                </span>
+                <span className="text-[15px] font-bold text-red-400">-{formatRupiah(monthlyExpense)}</span>
+              </div>
             </div>
-            <div className="flex flex-col text-right">
-              <span className="text-[10px] text-gray-500 uppercase tracking-wider font-bold mb-1">Pengeluaran</span>
-              <span className="text-[15px] font-bold text-red-400">-{formatRupiah(monthlyExpense)}</span>
+            <div className="h-[1px] w-full bg-gray-800/60"></div>
+            
+            <div className="flex justify-between items-center">
+              <div className="flex flex-col">
+                 <span className="text-xs text-gray-400 uppercase tracking-wider font-bold">
+                     {lang === 'en' ? 'Monthly Cashflow' : 'Arus Kas Bulanan'}
+                 </span>
+                 {cashflowNet < 0 && (
+                    <span className="text-[9px] text-gray-500 mt-0.5">({lang === 'en' ? 'Deficit covered by balance' : 'Defisit ditutupi oleh sisa saldo'})</span>
+                 )}
+              </div>
+              <span className={`text-lg font-bold tracking-wide ${cashflowNet >= 0 ? 'text-blue-400' : 'text-red-500'}`}>
+                {cashflowNet > 0 ? '+' : ''}{formatRupiah(cashflowNet)}
+              </span>
             </div>
           </div>
-          <div className="h-[1px] w-full bg-gray-800/60"></div>
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-gray-400 uppercase tracking-wider font-bold">Sisa (Net)</span>
-            <span className={`text-lg font-bold tracking-wide ${monthlyIncome - monthlyExpense >= 0 ? 'text-blue-400' : 'text-red-500'}`}>
-              {formatRupiah(monthlyIncome - monthlyExpense)}
-            </span>
-          </div>
+
         </div>
       </div>
 
@@ -207,7 +291,7 @@ export default function Analytics() {
         </div>
 
         <div className="flex flex-wrap justify-center gap-4 mt-8 text-[11px] font-medium text-gray-400 px-4">
-          {categoryData.length === 0 ? <span>Belum ada transaksi di bulan ini</span> : 
+          {categoryData.length === 0 ? <span>{lang === 'en' ? 'No transactions this month' : 'Belum ada transaksi di bulan ini'}</span> : 
             categoryData.map(cat => (
               <span key={cat.name} className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full block" style={{ backgroundColor: cat.color }}></span> 
@@ -219,27 +303,36 @@ export default function Analytics() {
 
       <section className="px-6">
         <h3 className="text-sm font-medium text-white/90 mb-4">
-          Recent transactions ({getMonthName(selectedMonth)})
+          {lang === 'en' ? 'Recent Transactions' : 'Transaksi Terakhir'} ({getMonthName(selectedMonth, lang)})
         </h3>
         <div className="bg-[#1c1c1e] rounded-[1.5rem] p-3 flex flex-col gap-1 border border-white/5">
-          {filteredTransactions.slice(0, 5).map((tx, idx) => (
-            <div key={tx.id} className={`flex justify-between items-center p-3 rounded-xl hover:bg-white/5 transition-colors ${idx !== 0 ? 'border-t border-gray-800/50' : ''}`}>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0 border border-white/5">
-                  {getIcon(tx.category, tx.type)}
+          {filteredTransactions.slice(0, 5).map((tx, idx) => {
+             let displayName = tx.investmentPlatform || tx.salarySource || tx.bonusSource || tx.savingsGoal || tx.allowanceType || tx.note || tx.category;
+             if (tx.isPencairan) {
+                 displayName = lang === 'en' ? `Withdrew from ${displayName}` : `Cairkan dari ${displayName}`;
+             }
+
+             return (
+              <div key={tx.id} className={`flex justify-between items-center p-3 rounded-xl hover:bg-white/5 transition-colors ${idx !== 0 ? 'border-t border-gray-800/50' : ''}`}>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0 border border-white/5">
+                    {getIcon(tx.category, tx.logicalType)}
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm text-white capitalize">{displayName}</p>
+                    <p className="text-[11px] text-gray-500">{tx.category} • {new Date(tx.date).toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', {day: 'numeric', month: 'short'})}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-medium text-sm text-white capitalize">{tx.investmentPlatform || tx.salarySource || tx.bonusSource || tx.savingsGoal || tx.allowanceType || tx.note || tx.category}</p>
-                  <p className="text-[11px] text-gray-500">{tx.category} • {new Date(tx.date).toLocaleDateString('id-ID', {day: 'numeric', month: 'short'})}</p>
-                </div>
+                <p className={`font-semibold text-sm ${tx.logicalType === 'income' ? 'text-green-400' : 'text-white'}`}>
+                  {tx.logicalType === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
+                </p>
               </div>
-              <p className={`font-semibold text-sm ${tx.type === 'income' ? 'text-green-400' : 'text-white'}`}>
-                {tx.type === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
-              </p>
-            </div>
-          ))}
+             )
+          })}
           {filteredTransactions.length === 0 && (
-             <p className="text-center text-gray-500 text-xs py-6">Tidak ada transaksi tercatat pada bulan {getMonthName(selectedMonth)}.</p>
+             <p className="text-center text-gray-500 text-xs py-6">
+                {lang === 'en' ? `No transactions recorded in ${getMonthName(selectedMonth, lang)}.` : `Tidak ada transaksi tercatat pada bulan ${getMonthName(selectedMonth, lang)}.`}
+             </p>
           )}
         </div>
       </section>

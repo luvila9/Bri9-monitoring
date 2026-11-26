@@ -18,6 +18,19 @@
     <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <queries>
+        <package android:name="com.bca" />
+        <package android:name="com.bcadigital.blu" />
+        <package android:name="id.bmri.livin" />
+        <package android:name="com.gojek.app" />
+        <package android:name="com.gojek.gopay" />
+        <package android:name="com.shopee.id" />
+        <package android:name="id.dana" />
+        <package android:name="ovo.id" />
+        <package android:name="com.bke.seabank" />
+        <package android:name="id.co.bri.brimo" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

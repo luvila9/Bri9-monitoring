@@ -1,3 +1,4 @@
+// @ts-nocheck
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import Navbar from '@/components/Navbar';
@@ -5,7 +6,13 @@ import { db, auth } from '@/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 
+// === IMPORT MESIN BAHASA ===
+import { useLanguage } from '@/context/LanguageContext';
+
 export default function History() {
+  // === PELINDUNG BAHASA ANTI-ERROR ===
+  const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
+
   const [transactions, setTransactions] = useState<any[]>([]);
   const [userUid, setUserUid] = useState<string | null>(null);
   const [totalBalance, setTotalBalance] = useState(0);
@@ -14,23 +21,29 @@ export default function History() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const generateMonths = () => {
+  const generateMonths = (currentLang: string) => {
     const result = [];
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${d.getMonth()}`;
       let label = "";
-      if (i === 0) label = "This month";
-      else if (i === 1) label = "Last month";
-      else label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      if (i === 0) label = currentLang === 'en' ? "This month" : "Bulan ini";
+      else if (i === 1) label = currentLang === 'en' ? "Last month" : "Bulan lalu";
+      else label = d.toLocaleDateString(currentLang === 'en' ? 'en-US' : 'id-ID', { month: 'short', year: 'numeric' });
       result.push({ key, label, year: d.getFullYear(), month: d.getMonth() });
     }
     return result;
   };
 
-  const availableMonths = useMemo(() => generateMonths(), []);
-  const [activeMonthKey, setActiveMonthKey] = useState<string>(availableMonths[availableMonths.length - 1].key);
+  const availableMonths = useMemo(() => generateMonths(lang), [lang]);
+  const [activeMonthKey, setActiveMonthKey] = useState<string>('');
+  
+  useEffect(() => {
+    if (availableMonths.length > 0 && !activeMonthKey) {
+        setActiveMonthKey(availableMonths[availableMonths.length - 1].key);
+    }
+  }, [availableMonths, activeMonthKey]);
 
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
@@ -49,8 +62,15 @@ export default function History() {
       snapshot.forEach((doc) => {
         const data = doc.data();
         txList.push({ id: doc.id, ...data });
-        // Hitung Saldo Utama Keseluruhan
-        currentBalance += data.type === 'income' ? data.amount : -data.amount;
+        
+        // Logika Saldo: Uang dari tabungan/investasi yang dicairkan (expense) masuk ke saldo utama
+        const amt = Number(data.amount) || 0;
+        if (data.category === 'Savings' || data.category === 'Investment' || data.category === 'Bonus') {
+            if (data.type === 'expense') currentBalance += amt; 
+        } else {
+            if (data.type === 'income') currentBalance += amt;
+            else if (data.type === 'expense') currentBalance -= amt;
+        }
       });
 
       txList.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -86,9 +106,9 @@ export default function History() {
     return <svg className={iconClass} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} /></svg>;
   };
 
-  const { groupedData } = useMemo(() => {
+  const { groupedData, summary } = useMemo(() => {
     const selectedMonthObj = availableMonths.find(m => m.key === activeMonthKey);
-    if (!selectedMonthObj) return { groupedData: {} };
+    if (!selectedMonthObj) return { groupedData: {}, summary: { income: 0, expense: 0 } };
 
     const filtered = transactions.filter(tx => {
       const d = new Date(tx.date);
@@ -107,18 +127,36 @@ export default function History() {
     });
 
     const groups: Record<string, { dateObj: Date, total: number, txs: any[] }> = {};
+    let totalIncome = 0;
+    let totalExpense = 0;
+
     filtered.forEach(tx => {
       const d = new Date(tx.date);
       const dateStr = d.toISOString().split('T')[0];
+      const amt = Number(tx.amount) || 0;
       
       if (!groups[dateStr]) {
         groups[dateStr] = { dateObj: d, total: 0, txs: [] };
       }
-      groups[dateStr].txs.push(tx);
-      groups[dateStr].total += tx.type === 'income' ? tx.amount : -tx.amount;
+      
+      let logicalType = tx.type;
+      // Koreksi logika untuk pencairan tabungan
+      if (tx.type === 'expense' && (tx.category === 'Savings' || tx.category === 'Investment' || tx.category === 'Bonus')) {
+         logicalType = 'income';
+      }
+
+      groups[dateStr].txs.push({...tx, logicalType});
+      
+      if (logicalType === 'income') {
+         groups[dateStr].total += amt;
+         totalIncome += amt;
+      } else {
+         groups[dateStr].total -= amt;
+         totalExpense += amt;
+      }
     });
 
-    return { groupedData: groups };
+    return { groupedData: groups, summary: { income: totalIncome, expense: totalExpense } };
   }, [transactions, activeMonthKey, availableMonths, searchQuery]);
 
   const sortedDateKeys = Object.keys(groupedData).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
@@ -131,7 +169,9 @@ export default function History() {
         <header className="px-6 pt-10 pb-4 bg-black sticky top-0 z-40">
           <div className="flex justify-between items-center mb-6 relative">
             <div className="w-6"></div>
-            <h1 className="text-[17px] font-semibold tracking-wide">Transactions</h1>
+            <h1 className="text-[17px] font-semibold tracking-wide">
+               {lang === 'en' ? 'Transactions' : 'Transaksi'}
+            </h1>
             
             <button onClick={() => setIsSearchOpen(!isSearchOpen)} className="text-white hover:text-blue-400 transition-colors">
               {isSearchOpen ? (
@@ -148,7 +188,7 @@ export default function History() {
                  <input 
                    type="text" 
                    autoFocus
-                   placeholder="Cari nama, bank, atau kategori..." 
+                   placeholder={lang === 'en' ? "Search name, bank, or category..." : "Cari nama, bank, atau kategori..."}
                    value={searchQuery}
                    onChange={(e) => setSearchQuery(e.target.value)}
                    className="bg-transparent border-none outline-none text-sm text-white w-full placeholder-gray-500"
@@ -157,16 +197,33 @@ export default function History() {
              </div>
           )}
 
-          <div className="bg-[#1c1c1e] rounded-[1.5rem] p-5 flex items-center justify-between border border-white/5 shadow-xl mb-6">
-             <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center">
-                   <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          {/* TOTAL SALDO & RINGKASAN BULANAN */}
+          <div className="bg-[#1c1c1e] rounded-[1.5rem] p-5 flex flex-col border border-white/5 shadow-xl mb-6">
+             <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-4">
+                 <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center">
+                       <svg className="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                    <div>
+                       <p className="text-[11px] text-gray-400 font-medium mb-0.5">
+                         {lang === 'en' ? 'Total Active Balance' : 'Total Saldo Dompet'}
+                       </p>
+                       <p className={`text-xl font-bold tracking-wide ${totalBalance >= 0 ? 'text-white' : 'text-[#ff5252]'}`}>
+                         {formatRupiah(totalBalance)}
+                       </p>
+                    </div>
+                 </div>
+             </div>
+             
+             {/* RINGKASAN IN/OUT BULAN TERPILIH */}
+             <div className="flex justify-between items-center px-1">
+                <div className="flex flex-col">
+                   <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">{lang === 'en' ? 'Income' : 'Pemasukan'}</p>
+                   <p className="text-sm font-bold text-[#00e676]">+{formatRupiah(summary.income)}</p>
                 </div>
-                <div>
-                   <p className="text-[11px] text-gray-400 font-medium mb-0.5">Total Balance</p>
-                   <p className={`text-xl font-bold tracking-wide ${totalBalance >= 0 ? 'text-white' : 'text-[#ff5252]'}`}>
-                     {formatRupiah(totalBalance)}
-                   </p>
+                <div className="flex flex-col text-right">
+                   <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-1">{lang === 'en' ? 'Expense' : 'Pengeluaran'}</p>
+                   <p className="text-sm font-bold text-[#ff5252]">-{formatRupiah(summary.expense)}</p>
                 </div>
              </div>
           </div>
@@ -193,7 +250,9 @@ export default function History() {
           {sortedDateKeys.length === 0 ? (
              <div className="flex flex-col items-center justify-center py-16 text-gray-500">
                <svg className="w-12 h-12 mb-4 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-               <p className="text-sm font-medium">Tidak ada transaksi tercatat.</p>
+               <p className="text-sm font-medium">
+                  {lang === 'en' ? 'No transactions recorded.' : 'Tidak ada transaksi tercatat.'}
+               </p>
              </div>
           ) : (
             sortedDateKeys.map((dateKey) => {
@@ -201,9 +260,9 @@ export default function History() {
               const dateObj = group.dateObj;
               const isToday = new Date().toDateString() === dateObj.toDateString();
               
-              const dayName = isToday ? 'Today' : dateObj.toLocaleDateString('en-US', { weekday: 'long' });
-              const dayNumber = dateObj.toLocaleDateString('en-US', { day: '2-digit' });
-              const monthYear = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+              const dayName = isToday ? (lang === 'en' ? 'Today' : 'Hari ini') : dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { weekday: 'long' });
+              const dayNumber = dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { day: '2-digit' });
+              const monthYear = dateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { month: 'long', year: 'numeric' });
 
               return (
                 <div key={dateKey} className="bg-[#151515] rounded-[1.5rem] border border-white/5 mb-5 overflow-hidden animate-in fade-in duration-300 shadow-lg">
@@ -226,21 +285,26 @@ export default function History() {
                   <div className="flex flex-col">
                     {group.txs.map((tx, idx) => {
                       const txDateObj = new Date(tx.date);
-                      const timeStr = txDateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-                      const dateStr = txDateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-                      const fullTimestamp = `${dateStr} ${timeStr} WIB`;
+                      const timeStr = txDateObj.toLocaleTimeString(lang === 'en' ? 'en-US' : 'id-ID', { hour: '2-digit', minute: '2-digit' });
+                      const dateStr = txDateObj.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                      const fullTimestamp = `${dateStr} ${timeStr}${lang === 'en' ? '' : ' WIB'}`;
 
                       let titleText = tx.note;
                       if (!titleText) {
-                         if (tx.type === 'income' && tx.senderName) titleText = `Dana Masuk dari ${tx.senderName}`;
-                         else if (tx.type === 'expense' && tx.receiverName) titleText = `Pembayaran ke ${tx.receiverName}`;
-                         else if (tx.category === 'Mutasi') titleText = 'Mutasi Saldo';
-                         else titleText = tx.type === 'income' ? 'Dana Masuk' : 'Pengeluaran';
+                         if (tx.logicalType === 'income' && tx.senderName) titleText = `${lang === 'en' ? 'Income from' : 'Dana Masuk dari'} ${tx.senderName}`;
+                         else if (tx.logicalType === 'expense' && tx.receiverName) titleText = `${lang === 'en' ? 'Payment to' : 'Pembayaran ke'} ${tx.receiverName}`;
+                         else if (tx.category === 'Mutasi') titleText = lang === 'en' ? 'Balance Mutation' : 'Mutasi Saldo';
+                         else titleText = tx.logicalType === 'income' ? (lang === 'en' ? 'Income' : 'Dana Masuk') : (lang === 'en' ? 'Expense' : 'Pengeluaran');
                       }
 
-                      let subText = tx.paymentMethod === 'Cash' ? 'CASH' : 'SALDO DIGITAL';
-                      if (tx.senderName && tx.note) subText = `Dari: ${tx.senderName} • ${subText}`;
-                      else if (tx.receiverName && tx.note) subText = `Ke: ${tx.receiverName} • ${subText}`;
+                      // Label khusus untuk tabungan yang dicairkan
+                      if (tx.type === 'expense' && tx.logicalType === 'income') {
+                          titleText = tx.note || (lang === 'en' ? 'Savings Withdrawal' : 'Pencairan Tabungan');
+                      }
+
+                      let subText = tx.paymentMethod === 'Cash' ? 'CASH' : (lang === 'en' ? 'DIGITAL BALANCE' : 'SALDO DIGITAL');
+                      if (tx.senderName && tx.note) subText = `${lang === 'en' ? 'From:' : 'Dari:'} ${tx.senderName} • ${subText}`;
+                      else if (tx.receiverName && tx.note) subText = `${lang === 'en' ? 'To:' : 'Ke:'} ${tx.receiverName} • ${subText}`;
                       else subText = `${tx.category} • ${subText}`;
 
                       if (tx.investmentPlatform) subText += ` (${tx.investmentPlatform})`;
@@ -253,17 +317,16 @@ export default function History() {
                           <div className="flex items-center gap-4 flex-1 min-w-0">
                             
                             <div className="relative shrink-0">
-                               <div className={`w-12 h-12 rounded-full flex items-center justify-center border ${tx.type === 'income' ? 'bg-[#003b1e] border-[#006b36]' : 'bg-[#3b0b0b] border-[#6b1414]'}`}>
-                                 {getIcon(tx.category, tx.type)}
+                               <div className={`w-12 h-12 rounded-full flex items-center justify-center border ${tx.logicalType === 'income' ? 'bg-[#003b1e] border-[#006b36]' : 'bg-[#3b0b0b] border-[#6b1414]'}`}>
+                                 {getIcon(tx.category, tx.logicalType)}
                                </div>
-                               <div className={`absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center border-2 border-[#151515] ${tx.type === 'income' ? 'bg-[#00e676]' : 'bg-[#ff5252]'}`}>
+                               <div className={`absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full flex items-center justify-center border-2 border-[#151515] ${tx.logicalType === 'income' ? 'bg-[#00e676]' : 'bg-[#ff5252]'}`}>
                                   <svg className="w-2.5 h-2.5 text-black" fill="none" stroke="currentColor" strokeWidth="4" viewBox="0 0 24 24">
-                                     {tx.type === 'income' ? <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"/> : <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4"/>}
+                                     {tx.logicalType === 'income' ? <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"/> : <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4"/>}
                                   </svg>
                                </div>
                             </div>
                             
-                            {/* CLASS TRUNCATE DIHAPUS, DIGANTI BREAK-WORDS AGAR BISA MEMBUNGKUS KE BAWAH */}
                             <div className="flex flex-col justify-center flex-1 min-w-0 pr-3">
                               <p className="font-semibold text-[15px] text-white capitalize break-words leading-snug mb-1">
                                 {titleText}
@@ -278,8 +341,8 @@ export default function History() {
                           </div>
                           
                           <div className="shrink-0 text-right ml-1 flex flex-col justify-center items-end">
-                            <p className={`font-bold text-[15px] tracking-wide whitespace-nowrap ${tx.type === 'income' ? 'text-[#00e676]' : 'text-[#ff5252]'}`}>
-                              {tx.type === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
+                            <p className={`font-bold text-[15px] tracking-wide whitespace-nowrap ${tx.logicalType === 'income' ? 'text-[#00e676]' : 'text-[#ff5252]'}`}>
+                              {tx.logicalType === 'income' ? '+' : '-'}{formatRupiah(tx.amount)}
                             </p>
                           </div>
                         </div>

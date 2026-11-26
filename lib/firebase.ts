@@ -1,11 +1,9 @@
 // src/lib/firebase.ts
-import { initializeApp, getApps, getApp } from "firebase/app";
+import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-import { getAuth } from 'firebase/auth';
+import { getAuth, initializeAuth, indexedDBLocalPersistence, Auth } from "firebase/auth";
 
-
-// TODO: Ganti dengan konfigurasi dari project Firebase Anda
 const firebaseConfig = {
   apiKey: "AIzaSyD4wBvhQPWY_9Txzp-XTJ9m246kvQ0wSaM",
   authDomain: "bri9-monitoring.firebaseapp.com",
@@ -16,9 +14,27 @@ const firebaseConfig = {
   measurementId: "G-1K14D7Q5C0"
 };
 
-// Mencegah inisialisasi ulang ganda di Next.js
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+// MENDETEKSI TIPE DATA SECARA EKSPLISIT UNTUK TYPESCRIPT
+let app: FirebaseApp;
+let auth: Auth;
+
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+  
+  // MENCEGAH ERROR SAAT PROSES BUILD NEXT.JS (SSR)
+  // indexedDB hanya dieksekusi jika berjalan di Browser / HP
+  if (typeof window !== "undefined") {
+    auth = initializeAuth(app, {
+      persistence: indexedDBLocalPersistence
+    });
+  } else {
+    auth = getAuth(app);
+  }
+} else {
+  app = getApp();
+  auth = getAuth(app);
+}
 
 export const db = getFirestore(app);
 export const storage = getStorage(app);
-export const auth = getAuth(app);
+export { auth };

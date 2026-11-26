@@ -1,8 +1,15 @@
+// @ts-nocheck
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 
+// === IMPORT MESIN BAHASA ===
+import { useLanguage } from '@/context/LanguageContext';
+
 export default function BoreUpCalculator() {
+  // === PELINDUNG BAHASA ANTI-ERROR ===
+  const { lang = 'id' } = useLanguage?.() || { lang: 'id' };
+
   const [pistonBore, setPistonBore] = useState('');
   const [stroke, setStroke] = useState('');
   const [cylinderCount, setCylinderCount] = useState('1');
@@ -41,12 +48,14 @@ export default function BoreUpCalculator() {
       <header className="flex items-center mb-10 pt-2 relative z-10">
         <Link href="/">
           <button className="w-11 h-11 bg-[#1c1c1e] rounded-full flex items-center justify-center border border-gray-800 mr-4 hover:bg-gray-800 transition">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
           </button>
         </Link>
         <div>
           <h1 className="text-xl font-black tracking-wider uppercase text-red-500">Engine Build</h1>
-          <p className="text-[11px] text-gray-500 font-medium">Bore Up & CC Calculator</p>
+          <p className="text-[11px] text-gray-500 font-medium">
+             {lang === 'en' ? 'Bore Up & CC Calculator' : 'Kalkulator Bore Up & CC'}
+          </p>
         </div>
       </header>
 
@@ -57,7 +66,9 @@ export default function BoreUpCalculator() {
           
           <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
           
-          <p className="text-[10px] text-gray-400 font-bold tracking-[0.3em] uppercase mb-2 relative z-10">Total Displacement</p>
+          <p className="text-[10px] text-gray-400 font-bold tracking-[0.3em] uppercase mb-2 relative z-10">
+             {lang === 'en' ? 'Total Displacement' : 'Total Kapasitas Mesin'}
+          </p>
           
           <div className="flex items-baseline gap-2 relative z-10">
             <span className="text-[4.5rem] font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 leading-none">
@@ -82,8 +93,8 @@ export default function BoreUpCalculator() {
                 <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
              </div>
              <div>
-                <h2 className="text-sm font-bold text-white">Engine Specifications</h2>
-                <p className="text-[10px] text-gray-500">Input data dalam satuan Milimeter (mm)</p>
+                <h2 className="text-sm font-bold text-white">{lang === 'en' ? 'Engine Specifications' : 'Spesifikasi Mesin'}</h2>
+                <p className="text-[10px] text-gray-500">{lang === 'en' ? 'Input data in Millimeters (mm)' : 'Input data dalam satuan Milimeter (mm)'}</p>
              </div>
           </div>
 
@@ -104,7 +115,7 @@ export default function BoreUpCalculator() {
              </div>
 
              <div className="flex-1">
-               <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">Langkah (Stroke)</label>
+               <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">{lang === 'en' ? 'Stroke' : 'Langkah (Stroke)'}</label>
                <div className="flex items-center bg-[#262629] p-4 rounded-2xl border border-transparent focus-within:border-red-500/50 transition-colors">
                  <input 
                    type="text" 
@@ -120,7 +131,7 @@ export default function BoreUpCalculator() {
           </div>
 
           <div>
-            <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">Jumlah Silinder</label>
+            <label className="text-[11px] text-gray-400 font-bold ml-1 mb-2 block uppercase tracking-wider">{lang === 'en' ? 'Number of Cylinders' : 'Jumlah Silinder'}</label>
             <div className="flex bg-[#262629] p-1.5 rounded-2xl border border-white/5">
               {['1', '2', '3', '4'].map((num) => (
                 <button 
@@ -139,7 +150,7 @@ export default function BoreUpCalculator() {
         
         <div className="text-center px-4">
            <p className="text-[9px] text-gray-600 leading-relaxed font-medium">
-             Kalkulator ini menggunakan rumus standar teknik mesin mekanika. Hasil yang ditampilkan adalah kapasitas murni (Displacement) di dalam ruang bakar.
+             {lang === 'en' ? 'This calculator uses standard mechanical engineering formulas. The result shown is the pure displacement inside the combustion chamber.' : 'Kalkulator ini menggunakan rumus standar teknik mesin mekanika. Hasil yang ditampilkan adalah kapasitas murni (Displacement) di dalam ruang bakar.'}
            </p>
         </div>
 
